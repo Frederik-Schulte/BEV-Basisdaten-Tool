@@ -1,0 +1,15 @@
+# Portable Python (wird von start.bat beim ersten Start geladen / downloaded by start.bat on first run)
+python/
+
+# Lokale Einstellungen & Cache (enthalten persönliche Pfade / contain personal paths)
+config.json
+stations_cache.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Ausgaben, falls versehentlich im Tool-Ordner / outputs if written into the tool folder
+_download/
+_temp/
+*.log

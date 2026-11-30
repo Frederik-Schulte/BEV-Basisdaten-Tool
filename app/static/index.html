@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEV Basisdaten-Tool</title>
+<style>
+:root{
+  --bg:#f3f1ec; --panel:#fffdf8; --ink:#1d2421; --muted:#68716c; --line:#dcd8cf;
+  --accent:#0f6b5c; --accent-ink:#fff; --accent-soft:#dcefe9; --warn:#a15c00; --warn-soft:#fbefd9;
+  --err:#b3261e; --err-soft:#fbe3e1; --ok:#1d7a3e; --bar:#0f6b5c; --bar2:#c9a227;
+  --mono: "Cascadia Mono","Consolas","SFMono-Regular",monospace;
+  --sans: "Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+header{display:flex;align-items:center;gap:16px;padding:14px 28px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:12.5px}
+header .sp{flex:1}
+main{max-width:1280px;margin:0 auto;padding:22px 28px 60px;display:grid;gap:18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;min-width:0}
+section h2{margin:0 0 12px;font-size:14px;font-weight:650;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+section h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px}
+section h2 .hint{font-weight:400;color:var(--muted);font-size:12.5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 13px;border-radius:7px;cursor:pointer}
+button:hover{border-color:#b9b3a6}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{color:var(--err)}
+button:disabled{opacity:.5;cursor:default}
+button.link{border:none;background:none;color:var(--accent);padding:2px 4px;text-decoration:underline}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.lang button{border:none;border-radius:0;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--muted);background:#fff}
+.lang button + button{border-left:1px solid var(--line)}
+.lang button.on{background:var(--accent);color:#fff}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#fff;color:var(--ink)}
+textarea{width:100%;min-height:58px;font-family:var(--mono);font-size:12.5px;resize:vertical}
+label.f{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+label.f > *{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;background:#faf8f3}
+td.mono,.mono{font-family:var(--mono);font-size:12.3px}
+td.mono{white-space:nowrap}
+tr.grp td{background:var(--accent-soft);font-weight:600}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11.5px;font-weight:600}
+.b-ok{background:#ddf2e3;color:var(--ok)} .b-warn{background:var(--warn-soft);color:var(--warn)} .b-err{background:var(--err-soft);color:var(--err)}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);padding:14px 0}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--muted);margin-bottom:10px;transition:background .15s,border-color .15s}
+#drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+#drop b{color:var(--ink)}
+#timeline svg{display:block;width:100%}
+.progress{height:10px;background:#ebe7de;border-radius:6px;overflow:hidden}
+.progress > div{height:100%;background:var(--accent);width:0;transition:width .3s}
+#log{font-family:var(--mono);font-size:12px;background:#1f2724;color:#d9e2dd;border-radius:8px;padding:10px 12px;height:260px;overflow:auto;white-space:pre-wrap}
+#log .warn{color:#f3c56b} #log .error{color:#ff9a8f} #log .ok{color:#8fe0a6}
+.note{background:var(--warn-soft);border:1px solid #edd3a6;color:#5b3a00;padding:9px 12px;border-radius:8px;font-size:13px}
+.tablewrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tablewrap table th{position:sticky;top:0}
+.chk{width:16px;height:16px;vertical-align:-3px}
+.small{font-size:12px}
+@media (max-width:640px){ header,main{padding-left:16px;padding-right:16px} section{padding:14px} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-i18n="title">BEV Basisdaten-Tool</h1>
+    <div class="sub" data-i18n="subtitle"></div>
+  </div>
+  <div class="sp"></div>
+  <span class="sub" id="toolinfo"></span>
+  <div class="lang" role="group" aria-label="Language">
+    <button id="langDe" onclick="setLang('de')" title="Deutsch">DE</button>
+    <button id="langEn" onclick="setLang('en')" title="English">EN</button>
+  </div>
+  <button class="danger" onclick="quitApp()" data-i18n="quit"></button>
+</header>
+<main>
+
+<section>
+  <h2><span class="n">1</span><span data-i18n="s1"></span> <span class="hint" data-i18n="s1hint"></span></h2>
+  <div class="row" style="margin-bottom:8px">
+    <button onclick="pick('files')" data-i18n="pickFiles"></button>
+    <button onclick="pick('folder')" data-i18n="pickFolder"></button>
+    <span class="muted small" data-i18n="orPaths"></span>
+  </div>
+  <div id="drop"><b data-i18n="dropTitle"></b><br><span class="small" data-i18n="dropHint"></span></div>
+  <textarea id="inputs" placeholder="C:\…\Data\GNSS\R10_PP250"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="primary" id="btnScan" onclick="scan()" data-i18n="scan"></button>
+    <button onclick="clearScan()" data-i18n="clear"></button>
+    <span id="scanInfo" class="muted"></span>
+  </div>
+  <div id="timeline" style="margin-top:14px"></div>
+  <div class="tablewrap" style="margin-top:12px" id="scanTableWrap"></div>
+</section>
+
+<section>
+  <h2><span class="n">2</span><span data-i18n="s2"></span></h2>
+  <div class="grid">
+    <label class="f"><span data-i18n="product"></span>
+      <select id="product" onchange="saveCfg();loadStations()"></select>
+    </label>
+    <label class="f"><span data-i18n="station"></span>
+      <select id="station" onchange="saveCfg()"></select>
+    </label>
+    <label class="f"><span data-i18n="buffer"></span>
+      <input type="number" id="buffer" min="0" max="240" step="1" onchange="saveCfg()">
+    </label>
+    <label class="f"><span data-i18n="engine"></span>
+      <select id="engine" onchange="saveCfg()">
+        <option value="python" data-i18n="enginePy"></option>
+        <option value="convbin" data-i18n="engineCb"></option>
+      </select>
+    </label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <label class="f" style="flex:1;min-width:min(300px,100%)"><span data-i18n="outdir"></span>
+      <input id="outdir" onchange="saveCfg()" data-i18n-ph="outdirPh">
+    </label>
+    <button style="align-self:end" onclick="pickOut()" data-i18n="choose"></button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label><input type="checkbox" class="chk" id="deltemp" onchange="saveCfg()"> <span data-i18n="deltemp"></span></label>
+  </div>
+  <div id="stationInfo" class="muted small" style="margin-top:8px"></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span><span data-i18n="s3"></span> <span class="hint" data-i18n="s3hint"></span></h2>
+  <div class="row"><button onclick="plan()" id="btnPlan" data-i18n="checkAvail"></button><span id="planInfo" class="muted"></span></div>
+  <div id="planOut" style="margin-top:12px"></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span><span data-i18n="s4"></span> <span class="hint" data-i18n="s4hint"></span></h2>
+  <div class="row">
+    <label><input type="checkbox" class="chk" id="orbRapid" onchange="saveCfg()"> <span data-i18n="rapid"></span></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button onclick="checkOrbits()" id="btnOrb" data-i18n="checkAvail"></button>
+    <span id="orbInfo" class="muted"></span>
+  </div>
+  <div id="orbOut" style="margin-top:12px"></div>
+</section>
+
+<section>
+  <h2><span class="n">5</span><span data-i18n="s5"></span> <span class="hint" data-i18n="s5hint"></span></h2>
+  <div class="row">
+    <button class="primary" id="btnRun" onclick="run('all')" data-i18n="runAll"></button>
+    <button id="btnBev" onclick="run('bev')" data-i18n="runBev"></button>
+    <button id="btnOrbOnly" onclick="run('orbits')" data-i18n="runOrb"></button>
+    <button id="btnCancel" onclick="cancelJob()" disabled data-i18n="cancel"></button>
+    <span id="phase" class="muted"></span>
+  </div>
+  <div class="progress" style="margin:12px 0"><div id="bar"></div></div>
+  <div id="log"></div>
+  <div id="results" style="margin-top:14px"></div>
+  <div id="orbResults" style="margin-top:14px"></div>
+</section>
+
+</main>
+<script>
+// ---------------------------------------------------------------- i18n
+const I18N = {
+de: {
+  title:'BEV Basisdaten-Tool', subtitle:'APOS-Referenzstationsdaten passend zu Rover-RINEX laden und zusammenführen',
+  quit:'Beenden', quitConfirm:'Tool beenden?', quitDone:'Das Tool wurde beendet. Dieses Fenster kann geschlossen werden.',
+  s1:'Rover-RINEX einlesen', s1hint:'Dateien oder ganze Messordner; gruppiert wird nach Ordner (= Messpunkt)',
+  pickFiles:'Dateien wählen…', pickFolder:'Ordner wählen…', orPaths:'oder Pfade unten eintragen (eine Zeile je Datei/Ordner)',
+  dropTitle:'Dateien oder ganze Messordner hierher ziehen', dropHint:'Beim Ziehen eines Ordners wird nach Ordnername gruppiert, einzelne Dateien nach Markername.',
+  scan:'Einlesen', clear:'Liste leeren', noFiles:'Noch keine Dateien eingelesen.',
+  pickRoverTitle:'Messordner mit Rover-RINEX wählen', pickOutTitle:'Zielordner für BEV-Basisdaten wählen',
+  noPaths:'Keine Pfade angegeben', reading:'Lese Dateien … (große Dateien brauchen ein paar Sekunden)',
+  scanInfo:(n,g,b)=>`${n} Datei(en) in ${g} Gruppe(n)`+(b?`, ${b} fehlerhaft`:''),
+  thGroupFile:'Gruppe / Datei', thMarker:'Marker', thReceiver:'Empfänger', thDate:'Datum', thStart:'Start (GPS)', thEnd:'Ende (GPS)',
+  thDur:'Dauer', thInterval:'Intervall', thEpochs:'Epochen', thNotes:'Hinweise',
+  nFiles:n=>`${n} Datei${n>1?'en':''}`, gaps:n=>`${n} Lücke(n)`, remove:'entfernen',
+  noObs:'Keine RINEX-Beobachtungsdateien (*.xxO, *_MO.rnx, *.obs) gefunden',
+  readingN:(i,n,f)=>`Lese ${i}/${n}: ${f} …`, failedN:n=>`${n} Datei(en) fehlgeschlagen`,
+  tlWindow:'Basisdaten-Fenster inkl. Puffer', tlLegend:'Grün: Rover-Beobachtungen · Gelb: Basisdaten-Fenster inkl. Puffer (Zeitachse GPS-Tageszeit)',
+  s2:'Einstellungen', product:'BEV-Produkt (Datenintervall)', station:'Referenzstation', buffer:'Zeitpuffer vor/nach Session [min]',
+  engine:'Merge-Verfahren', enginePy:'Verlustfrei (alle Signale, empfohlen)', engineCb:'RTKLIB convbin (wie RTKCONV)',
+  outdir:'Zielordner', outdirPh:'Ordner für Downloads und Ergebnisse', choose:'Wählen…',
+  deltemp:'entpackte Stundendateien nach dem Zusammenführen löschen',
+  loadingStations:'Lade Stationsliste …', stationsSorted:' · sortiert nach Entfernung zu den Rover-Näherungskoordinaten',
+  stationsNA:'Stationsliste nicht verfügbar: ',
+  s3:'Benötigte Basisdaten', s3hint:'Verfügbarkeit im BEV-Archiv prüfen', checkAvail:'Verfügbarkeit prüfen',
+  loadFirst:'Zuerst Rover-Dateien einlesen.', noGroupSel:'Keine Gruppe ausgewählt.', checkingBev:'Prüfe BEV-Katalog …',
+  planNeeded:n=>`${n} Datei(en) benötigt`, notAvailN:n=>`${n} nicht verfügbar`, allAvail:'alle verfügbar',
+  old01s:'Einige Stundendateien sind nicht (mehr) im Archiv. 1-s-Daten werden nur ca. 60 Tage vorgehalten – für ältere Messungen das 30-s-Produkt wählen.',
+  thGroup:'Gruppe', thWindow:'Zeitfenster (GPS, inkl. Puffer)', thFiles:'Dateien', thStatus:'Status', missingN:n=>`${n} fehlen`, available:'verfügbar',
+  s4:'Präzise Orbits & Uhren (ESA)', s4hint:'SP3 + CLK je Messtag, frei vom ESA-Navigation-Office (ohne Anmeldung)',
+  rapid:'Rapid verwenden, solange Final fehlt', askingEsa:'Frage ESA-Server ab …',
+  daysN:n=>`${n} Messtag(e): `, finalAll:'finale Orbits für alle Tage verfügbar', finalSome:(a,b)=>`final für ${a}/${b} Tag(e)`,
+  thDate2:'Datum', thWeek:'GPS-Woche / Tag', thFinal:'Final (FIN)', thRapid:'Rapid (RAP)', thRoverSys:'Rover-Systeme',
+  finalAvail:'final verfügbar', rapidOnly:'nur Rapid', finalExpected:d=>`Final erwartet ca. ab ${d}`, notYet:'noch nicht verfügbar', expected:d=>`erwartet ca. ab ${d}`,
+  s5:'Download', s5hint:'Basisdaten und Orbits können gemeinsam oder unabhängig voneinander geladen werden',
+  runAll:'Basisdaten + Orbits laden', runBev:'Nur Basisdaten (BEV)', runOrb:'Nur Orbits & Uhren (ESA)', cancel:'Abbrechen',
+  chooseOut:'Bitte Zielordner wählen', finishedAt:t=>`Beendet ${t}`,
+  orbCovTitle:'Orbits & Uhren – Systemabdeckung', thProduct:'Produkt', thSp3:'SP3: Satelliten je System', thClk:'CLK: Satelliten je System', thCovered:'Rover-Systeme abgedeckt?',
+  openFolder:'Ordner öffnen', no:'nein', allSysSomeSats:'alle Systeme ✓, einzelne Satelliten fehlen', missingSys:'fehlt: ', noOrbit:'ohne Bahn: ', noClock:'ohne Uhr: ',
+  orbLegend:'Grün: Systeme, die der Rover beobachtet hat. Grau: im Produkt enthalten, vom Rover nicht genutzt.',
+  report:'Protokoll: ', openOut:'Zielordner öffnen', thResult:'Ergebnisdatei', thPeriod:'Zeitraum', badResponse:'Antwort ungültig',
+},
+en: {
+  title:'BEV Base Data Tool', subtitle:'Download APOS reference station data matching your rover RINEX files and merge them',
+  quit:'Quit', quitConfirm:'Quit the tool?', quitDone:'The tool has been stopped. You can close this window.',
+  s1:'Load rover RINEX', s1hint:'files or whole survey folders; grouped by folder (= survey point)',
+  pickFiles:'Select files…', pickFolder:'Select folder…', orPaths:'or enter paths below (one file/folder per line)',
+  dropTitle:'Drop files or whole survey folders here', dropHint:'Dropped folders are grouped by folder name, single files by marker name.',
+  scan:'Load', clear:'Clear list', noFiles:'No files loaded yet.',
+  pickRoverTitle:'Select survey folder with rover RINEX', pickOutTitle:'Select output folder for BEV base data',
+  noPaths:'No paths given', reading:'Reading files … (large files take a few seconds)',
+  scanInfo:(n,g,b)=>`${n} file(s) in ${g} group(s)`+(b?`, ${b} with errors`:''),
+  thGroupFile:'Group / file', thMarker:'Marker', thReceiver:'Receiver', thDate:'Date', thStart:'Start (GPS)', thEnd:'End (GPS)',
+  thDur:'Duration', thInterval:'Interval', thEpochs:'Epochs', thNotes:'Notes',
+  nFiles:n=>`${n} file${n>1?'s':''}`, gaps:n=>`${n} gap(s)`, remove:'remove',
+  noObs:'No RINEX observation files (*.xxO, *_MO.rnx, *.obs) found',
+  readingN:(i,n,f)=>`Reading ${i}/${n}: ${f} …`, failedN:n=>`${n} file(s) failed`,
+  tlWindow:'Base data window incl. buffer', tlLegend:'Green: rover observations · Yellow: base data window incl. buffer (time axis: GPS time of day)',
+  s2:'Settings', product:'BEV product (data interval)', station:'Reference station', buffer:'Time buffer before/after session [min]',
+  engine:'Merge method', enginePy:'Lossless (all signals, recommended)', engineCb:'RTKLIB convbin (like RTKCONV)',
+  outdir:'Output folder', outdirPh:'Folder for downloads and results', choose:'Choose…',
+  deltemp:'delete decompressed hourly files after merging',
+  loadingStations:'Loading station list …', stationsSorted:' · sorted by distance to the rover approximate positions',
+  stationsNA:'Station list not available: ',
+  s3:'Required base data', s3hint:'check availability in the BEV archive', checkAvail:'Check availability',
+  loadFirst:'Load rover files first.', noGroupSel:'No group selected.', checkingBev:'Checking BEV catalogue …',
+  planNeeded:n=>`${n} file(s) required`, notAvailN:n=>`${n} not available`, allAvail:'all available',
+  old01s:'Some hourly files are not (or no longer) in the archive. 1 s data are only kept for approx. 60 days – choose the 30 s product for older surveys.',
+  thGroup:'Group', thWindow:'Time window (GPS, incl. buffer)', thFiles:'Files', thStatus:'Status', missingN:n=>`${n} missing`, available:'available',
+  s4:'Precise orbits & clocks (ESA)', s4hint:'SP3 + CLK per survey day, free from the ESA Navigation Office (no login)',
+  rapid:'Use rapid while final is missing', askingEsa:'Querying ESA server …',
+  daysN:n=>`${n} survey day(s): `, finalAll:'final orbits available for all days', finalSome:(a,b)=>`final for ${a}/${b} day(s)`,
+  thDate2:'Date', thWeek:'GPS week / day', thFinal:'Final (FIN)', thRapid:'Rapid (RAP)', thRoverSys:'Rover systems',
+  finalAvail:'final available', rapidOnly:'rapid only', finalExpected:d=>`final expected from approx. ${d}`, notYet:'not yet available', expected:d=>`expected from approx. ${d}`,
+  s5:'Download', s5hint:'base data and orbits can be downloaded together or separately',
+  runAll:'Download base data + orbits', runBev:'Base data only (BEV)', runOrb:'Orbits & clocks only (ESA)', cancel:'Cancel',
+  chooseOut:'Please choose an output folder', finishedAt:t=>`Finished ${t}`,
+  orbCovTitle:'Orbits & clocks – system coverage', thProduct:'Product', thSp3:'SP3: satellites per system', thClk:'CLK: satellites per system', thCovered:'Rover systems covered?',
+  openFolder:'open folder', no:'no', allSysSomeSats:'all systems ✓, some satellites missing', missingSys:'missing: ', noOrbit:'no orbit: ', noClock:'no clock: ',
+  orbLegend:'Green: systems observed by the rover. Grey: contained in the product, not used by the rover.',
+  report:'Report: ', openOut:'open output folder', thResult:'Result file', thPeriod:'Period', badResponse:'Invalid response',
+}};
+let LANG = 'de';
+function t(key, ...a){ const v = (I18N[LANG] && I18N[LANG][key]) ?? I18N.de[key] ?? key; return typeof v === 'function' ? v(...a) : v; }
+function applyStatic(){
+  document.documentElement.lang = LANG;
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  $('langDe').classList.toggle('on', LANG==='de'); $('langEn').classList.toggle('on', LANG==='en');
+}
+async function setLang(l, persist=true){
+  LANG = l==='en' ? 'en' : 'de';
+  try{ localStorage.setItem('bevtool.lang', LANG); }catch(e){}
+  applyStatic();
+  if(!persist) return;
+  try{ await api('/api/config', {lang:LANG}); }catch(e){}
+  // serverseitige Texte (Produktnamen, Stationsquelle) neu holen und alles neu zeichnen
+  try{ const s = await api('/api/state'); STATE.products = s.products; fillProducts(); }catch(e){}
+  renderScan(); renderPlan(); renderOrbCheck();
+  if(LASTJOB) renderJob(LASTJOB);
+  loadStations();
+}
+
+// ---------------------------------------------------------------- Basis
+const $ = id => document.getElementById(id);
+let STATE = {config:{}, scan:[]}, STATIONS = [], LOGLEN = 0, POLL = null, PLAN = null, ORBCHECK = null, LASTJOB = null;
+
+async function api(path, body){
+  const opt = body===undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(()=>({error:t('badResponse')}));
+  if(!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDur = s => { if(s==null) return ''; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+' h ':'')+String(m).padStart(h?2:1,'0')+' min'+(h?'':' '+String(x).padStart(2,'0')+' s'); };
+const day = s => s ? s.slice(0,10) : '';
+const hms = s => s ? s.slice(11,19) : '';
+const badgeCls = st => st==='OK' ? 'b-ok' : (String(st).startsWith('OK') ? 'b-warn' : 'b-err');
+// Pfade nie in Inline-JS-Strings einsetzen (Apostrophe!) – stattdessen data-Attribut
+const openBtn = (p, label, cls='link') => `<button class="${cls}" data-path="${esc(p)}" onclick="openPath(this.dataset.path)">${esc(label)}</button>`;
+
+function fillProducts(){
+  const ps = $('product'), cur = ps.value || STATE.config.product || '01S';
+  ps.innerHTML = Object.entries(STATE.products||{}).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
+  ps.value = cur;
+}
+
+async function init(){
+  STATE = await api('/api/state');
+  const c = STATE.config;
+  let l = c.lang;
+  if(!l){ try{ l = localStorage.getItem('bevtool.lang'); }catch(e){} }
+  if(!l) l = (navigator.language||'de').toLowerCase().startsWith('de') ? 'de' : 'en';
+  LANG = l==='en' ? 'en' : 'de';
+  applyStatic();
+  if(c.lang !== LANG || STATE.lang !== LANG){
+    await api('/api/config', {lang:LANG}).catch(()=>{});
+    STATE.products = (await api('/api/state')).products;
+  }
+  $('inputs').value = (c.inputs||[]).join('\n');
+  fillProducts();
+  $('buffer').value = c.buffer_min ?? 10;
+  $('engine').value = c.engine || 'python';
+  $('outdir').value = c.output_dir || '';
+  $('deltemp').checked = !!c.delete_temp;
+  $('orbRapid').checked = !!c.orbits_rapid_fallback;
+  if(!STATE.convbin) $('engine').querySelector('[value=convbin]').disabled = true;
+  $('toolinfo').textContent = `v${STATE.version} · crx2rnx ${STATE.crx2rnx?'✓':'✗'} · convbin ${STATE.convbin?'✓':'✗'}`;
+  renderScan();
+  await loadStations();
+  if(STATE.scan.length) checkOrbits();
+  pollJob();
+}
+
+async function saveCfg(){
+  await api('/api/config', cfgBody());
+}
+function cfgBody(){
+  return {product:$('product').value, station:$('station').value || STATE.config.station,
+          buffer_min:Number($('buffer').value||0), engine:$('engine').value,
+          output_dir:$('outdir').value.trim(), delete_temp:$('deltemp').checked,
+          orbits_rapid_fallback:$('orbRapid').checked};
+}
+
+async function pick(kind){
+  try{
+    const cur = $('inputs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    const r = await api('/api/pick', {kind, initial: cur.length ? cur[cur.length-1] : '', title:t('pickRoverTitle')});
+    if(r.paths && r.paths.length){ $('inputs').value = [...new Set([...cur, ...r.paths])].join('\n'); }
+  }catch(e){ alertMsg(e.message); }
+}
+async function pickOut(){
+  try{
+    const r = await api('/api/pick', {kind:'folder', initial:$('outdir').value, title:t('pickOutTitle')});
+    if(r.paths && r.paths.length){ $('outdir').value = r.paths[0]; saveCfg(); }
+  }catch(e){ alertMsg(e.message); }
+}
+function alertMsg(m){ $('scanInfo').innerHTML = `<span class="badge b-err">${esc(m)}</span>`; }
+
+function resetDerived(){ PLAN=null; ORBCHECK=null; $('planOut').innerHTML=''; $('planInfo').textContent=''; $('orbOut').innerHTML=''; $('orbInfo').textContent=''; }
+
+async function scan(){
+  const paths = $('inputs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!paths.length){ alertMsg(t('noPaths')); return; }
+  $('btnScan').disabled = true; $('scanInfo').textContent = t('reading');
+  try{
+    const r = await api('/api/scan', {paths});
+    STATE.scan = r.scan;
+    renderScan(); resetDerived();
+    await loadStations();
+    checkOrbits();
+  }catch(e){ alertMsg(e.message); }
+  $('btnScan').disabled = false;
+}
+
+function groups(){
+  const g = {};
+  for(const f of STATE.scan){
+    const k = f.group; (g[k] = g[k] || {name:k, files:[], first:null, last:null}).files.push(f);
+    if(f.first && (!g[k].first || f.first < g[k].first)) g[k].first = f.first;
+    if(f.last && (!g[k].last || f.last > g[k].last)) g[k].last = f.last;
+  }
+  return Object.values(g).sort((a,b)=>(a.first||'').localeCompare(b.first||''));
+}
+
+function renderScan(){
+  const gs = groups();
+  const prevSel = new Set(selectedGroups()), hadSel = document.querySelectorAll('.gchk').length > 0;
+  const n = STATE.scan.length, bad = STATE.scan.filter(f=>f.error).length;
+  $('scanInfo').textContent = n ? t('scanInfo', n, gs.length, bad) : '';
+  if(!n){ $('scanTableWrap').innerHTML = `<div class="empty" style="padding:14px">${esc(t('noFiles'))}</div>`; $('timeline').innerHTML=''; return; }
+  let h = `<table><tr><th><input type="checkbox" class="chk" checked onchange="document.querySelectorAll('.gchk').forEach(c=>c.checked=this.checked)"></th><th>${t('thGroupFile')}</th><th>${t('thMarker')}</th><th>${t('thReceiver')}</th><th>${t('thDate')}</th><th>${t('thStart')}</th><th>${t('thEnd')}</th><th>${t('thDur')}</th><th>${t('thInterval')}</th><th>${t('thEpochs')}</th><th>${t('thNotes')}</th></tr>`;
+  for(const g of gs){
+    const dur = g.first && g.last ? (new Date(g.last.replace(' ','T')) - new Date(g.first.replace(' ','T')))/1000 : null;
+    const checked = !hadSel || prevSel.has(g.name) || !document.querySelector(`.gchk[data-g="${CSS.escape(g.name)}"]`);
+    h += `<tr class="grp"><td><input type="checkbox" class="chk gchk" data-g="${esc(g.name)}" ${checked?'checked':''}></td><td>${esc(g.name)} <span class="muted small">(${esc(t('nFiles', g.files.length))})</span></td><td></td><td></td><td class="mono">${day(g.first)}</td><td class="mono">${hms(g.first)}</td><td class="mono">${day(g.last)!==day(g.first)?day(g.last)+' ':''}${hms(g.last)}</td><td>${fmtDur(dur)}</td><td></td><td></td><td></td></tr>`;
+    for(const f of g.files){
+      const notes = f.error ? `<span class="badge b-err">${esc(f.error)}</span>` :
+        (f.gaps && f.gaps.length ? `<span class="badge b-warn">${esc(t('gaps', f.gaps.length))}</span>` : '');
+      h += `<tr><td></td><td class="mono" title="${esc(f.path)}">${esc(f.name)}</td><td>${esc(f.marker)}</td><td>${esc(f.receiver)}</td><td class="mono">${day(f.first)}</td><td class="mono">${hms(f.first)}</td><td class="mono">${hms(f.last)}</td><td>${fmtDur(f.duration_s)}</td><td>${f.interval?f.interval+' s':''}</td><td>${f.n_epochs||''}</td><td>${notes} <button class="link small" data-path="${esc(f.path)}" onclick="removeFile(this.dataset.path)">${esc(t('remove'))}</button></td></tr>`;
+    }
+  }
+  $('scanTableWrap').innerHTML = h + '</table>';
+  renderTimeline(gs);
+}
+
+async function clearScan(){ const r = await api('/api/clear',{}); STATE.scan=r.scan; renderScan(); resetDerived(); }
+
+// ---------- Drag & Drop ----------
+const OBS_RE = /\.(\d\d[o]|obs)$|_[a-z]o\.rnx$/i;
+['dragenter','dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if(e.target.closest && e.target.closest('#drop')) $('drop').classList.add('over'); }));
+['dragleave','drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if(ev==='drop' || !e.target.closest || !e.target.closest('#drop')) $('drop').classList.remove('over'); }));
+$('drop').addEventListener('drop', async e => {
+  e.preventDefault(); $('drop').classList.remove('over');
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = [];
+  async function walk(entry){
+    if(/\/(_download|_temp)\//.test(entry.fullPath)) return;
+    if(entry.isFile){ if(OBS_RE.test(entry.name) && !STATIONS.some(s => entry.name.startsWith(s.code+'00'))) files.push(await new Promise((res,rej)=>entry.file(f=>res({file:f, path:entry.fullPath}), rej))); return; }
+    const reader = entry.createReader();
+    while(true){ const batch = await new Promise((res,rej)=>reader.readEntries(res, rej)); if(!batch.length) break; for(const b of batch) await walk(b); }
+  }
+  for(const en of entries) await walk(en);
+  if(!entries.length) for(const f of e.dataTransfer.files) if(OBS_RE.test(f.name)) files.push({file:f, path:'/'+f.name});
+  if(!files.length){ alertMsg(t('noObs')); return; }
+  $('btnScan').disabled = true;
+  let done = 0, failed = 0;
+  const queue = files.slice();
+  async function worker(){
+    while(queue.length){
+      const {file, path} = queue.shift();
+      const parts = path.split('/').filter(Boolean);
+      const group = parts.length > 1 ? parts[parts.length-2] : '';
+      $('scanInfo').textContent = t('readingN', done+1, files.length, file.name);
+      try{
+        const r = await fetch(`/api/upload?rel=${encodeURIComponent(parts.join('/'))}&group=${encodeURIComponent(group)}`, {method:'PUT', body:file});
+        if(!r.ok) throw new Error((await r.json()).error);
+      }catch(err){ failed++; }
+      done++;
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  STATE = await api('/api/state');
+  renderScan(); resetDerived();
+  if(failed) $('scanInfo').innerHTML += ` <span class="badge b-err">${esc(t('failedN', failed))}</span>`;
+  $('btnScan').disabled = false;
+  await loadStations(); checkOrbits();
+});
+
+async function removeFile(p){ const r = await api('/api/remove',{paths:[p]}); STATE.scan=r.scan; renderScan(); }
+
+function renderTimeline(gs){
+  gs = gs.filter(g=>g.first);
+  if(!gs.length){ $('timeline').innerHTML=''; return; }
+  // Achse: Tageszeit (Stunden), Zeilen = Gruppen
+  const tod = s => { const d = new Date(s.replace(' ','T')); return d.getHours()+d.getMinutes()/60+d.getSeconds()/3600; };
+  const buf = Number($('buffer').value||0)/60;
+  let lo = 24, hi = 0;
+  for(const g of gs){ for(const f of g.files){ if(!f.first) continue; const a=tod(f.first), b=day(f.last)>day(f.first)?24:tod(f.last); lo=Math.min(lo,a-buf); hi=Math.max(hi,b+buf);} }
+  lo = Math.max(0, Math.floor(lo)); hi = Math.min(24, Math.ceil(hi)); if(hi<=lo) hi=lo+1;
+  const W = 1000, L = 190, R = 16, rowH = 26, top = 22, H = top + gs.length*rowH + 8;
+  const x = h => L + (h-lo)/(hi-lo)*(W-L-R);
+  let s = `<svg viewBox="0 0 ${W} ${H}" font-family="Segoe UI,system-ui" font-size="12">`;
+  for(let h=lo; h<=hi; h++){
+    s += `<line x1="${x(h)}" x2="${x(h)}" y1="${top-4}" y2="${H-6}" stroke="#e3dfd6"/>`;
+    s += `<text x="${x(h)}" y="13" text-anchor="middle" fill="#68716c">${String(h).padStart(2,'0')}:00</text>`;
+  }
+  gs.forEach((g,i)=>{
+    const y = top + i*rowH;
+    s += `<text x="8" y="${y+16}" fill="#1d2421">${esc(g.name)}</text><text x="${L-8}" y="${y+16}" text-anchor="end" fill="#68716c" font-size="11">${day(g.first)}</text>`;
+    const a = tod(g.first)-buf, b = (day(g.last)>day(g.first)?24:tod(g.last))+buf;
+    s += `<rect x="${x(Math.max(lo,a))}" y="${y+5}" width="${Math.max(2,x(Math.min(hi,b))-x(Math.max(lo,a)))}" height="16" rx="3" fill="#c9a227" opacity=".25"><title>${esc(t('tlWindow'))}</title></rect>`;
+    for(const f of g.files){ if(!f.first) continue;
+      const fa = tod(f.first), fb = day(f.last)>day(f.first)?24:tod(f.last);
+      s += `<rect x="${x(fa)}" y="${y+7}" width="${Math.max(2,x(fb)-x(fa))}" height="12" rx="2" fill="#0f6b5c"><title>${esc(f.name)}\n${hms(f.first)} – ${hms(f.last)}</title></rect>`;
+    }
+  });
+  s += `</svg><div class="muted small">${esc(t('tlLegend'))}</div>`;
+  $('timeline').innerHTML = s;
+}
+
+async function loadStations(){
+  const gs = groups().filter(g=>g.first);
+  const date = gs.length ? gs[0].first.slice(0,10) : '';
+  $('stationInfo').textContent = t('loadingStations');
+  try{
+    const r = await api(`/api/stations?product=${encodeURIComponent($('product').value)}&date=${date}`);
+    STATIONS = r.stations;
+    // Entfernung zum Mittel der Rover-Positionen
+    const pos = STATE.scan.filter(f=>f.lat!=null);
+    const lat = pos.length ? pos.reduce((a,f)=>a+f.lat,0)/pos.length : null;
+    const lon = pos.length ? pos.reduce((a,f)=>a+f.lon,0)/pos.length : null;
+    for(const s of STATIONS){ s.dist = (lat!=null && s.lat!=null) ? hav(lat,lon,s.lat,s.lon) : null; }
+    if(lat!=null) STATIONS.sort((a,b)=>(a.dist??1e9)-(b.dist??1e9)); else STATIONS.sort((a,b)=>a.code.localeCompare(b.code));
+    const cur = $('station').value || STATE.config.station || 'INBK';
+    $('station').innerHTML = STATIONS.map(s=>`<option value="${esc(s.code)}">${esc(s.code)}${s.dist!=null?` – ${s.dist<10?s.dist.toFixed(1):Math.round(s.dist)} km`:''}</option>`).join('');
+    if(STATIONS.some(s=>s.code===cur)) $('station').value = cur;
+    $('stationInfo').textContent = r.source + (lat!=null ? t('stationsSorted') : '');
+  }catch(e){ $('stationInfo').textContent = t('stationsNA')+e.message; }
+}
+function hav(a,b,c,d){ const R=6371, r=Math.PI/180; const x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+
+function selectedGroups(){ return [...document.querySelectorAll('.gchk')].filter(c=>c.checked).map(c=>c.dataset.g); }
+// Leere Auswahl würde serverseitig als "alle Gruppen" interpretiert – daher hier abfangen
+function noneSelected(){ return document.querySelectorAll('.gchk').length > 0 && !selectedGroups().length; }
+
+async function plan(){
+  if(!STATE.scan.length){ $('planInfo').textContent=t('loadFirst'); return; }
+  if(noneSelected()){ $('planInfo').textContent=t('noGroupSel'); return; }
+  $('btnPlan').disabled = true; $('planInfo').textContent = t('checkingBev');
+  try{
+    await saveCfg();
+    PLAN = await api('/api/plan', {...cfgBody(), groups:selectedGroups()});
+    renderPlan();
+  }catch(e){ $('planInfo').innerHTML = `<span class="badge b-err">${esc(e.message)}</span>`; }
+  $('btnPlan').disabled = false;
+}
+function renderPlan(){
+  if(!PLAN) return;
+  const miss = PLAN.plan.reduce((a,p)=>a+p.missing,0);
+  const uniq = new Set(PLAN.plan.flatMap(p=>p.files.map(f=>f.name))).size;
+  $('planInfo').innerHTML = `${esc(PLAN.station)}, ${esc(PLAN.product)}: ${esc(t('planNeeded', uniq))}` + (miss?` · <span class="badge b-err">${esc(t('notAvailN', miss))}</span>`:` · <span class="badge b-ok">${esc(t('allAvail'))}</span>`);
+  let h = (PLAN.errors||[]).map(e=>`<div class="note">${esc(e)}</div>`).join('');
+  if(miss && PLAN.product==='01S') h += `<div class="note" style="margin-bottom:10px">${esc(t('old01s'))}</div>`;
+  h += `<div class="tablewrap"><table><tr><th>${t('thGroup')}</th><th>${t('thWindow')}</th><th>${t('thFiles')}</th><th>${t('thStatus')}</th></tr>`;
+  for(const p of PLAN.plan){
+    const st = p.missing ? `<span class="badge b-err">${esc(t('missingN', p.missing))}</span>` : `<span class="badge b-ok">${esc(t('available'))}</span>`;
+    const we = day(p.we)!==day(p.ws) ? p.we : hms(p.we);
+    h += `<tr><td>${esc(p.group)}</td><td class="mono">${esc(p.ws)} – ${esc(we)}</td><td class="mono small">${p.files.map(f=>`<span style="${f.url?'':'color:var(--err);text-decoration:line-through'}">${esc(f.name)}</span>`).join('<br>')}</td><td>${st}</td></tr>`;
+  }
+  $('planOut').innerHTML = h + '</table></div>';
+}
+
+async function run(mode){
+  mode = mode || 'all';
+  if(!STATE.scan.length){ $('phase').textContent=t('loadFirst'); return; }
+  if(noneSelected()){ $('phase').textContent=t('noGroupSel'); return; }
+  if(!$('outdir').value.trim()){ $('phase').innerHTML=`<span class="badge b-err">${esc(t('chooseOut'))}</span>`; return; }
+  try{
+    await saveCfg();
+    await api('/api/run', {...cfgBody(), groups:selectedGroups(), mode});
+    clearTimeout(POLL); POLL_GEN++;
+    $('log').innerHTML=''; LOGLEN=0; $('results').innerHTML=''; $('orbResults').innerHTML='';
+    pollJob();
+  }catch(e){ $('phase').innerHTML = `<span class="badge b-err">${esc(e.message)}</span>`; }
+}
+async function cancelJob(){ await api('/api/cancel',{}); }
+
+let POLL_GEN = 0;
+async function pollJob(){
+  clearTimeout(POLL);
+  const gen = POLL_GEN;
+  try{
+    const j = await api('/api/job?since='+LOGLEN);
+    if(gen !== POLL_GEN) return;          // veraltete Antwort (neuer Lauf gestartet)
+    if(j.log_len < LOGLEN){ LOGLEN = 0; $('log').innerHTML=''; return pollJob(); }
+    const box = $('log'); const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+    for(const l of j.log){ const d = document.createElement('div'); d.className = l.level; d.textContent = `[${l.t}] ${l.msg}`; box.appendChild(d); }
+    LOGLEN = j.log_len; if(atBottom) box.scrollTop = box.scrollHeight;
+    LASTJOB = j; renderJob(j);
+    if(j.running) POLL = setTimeout(pollJob, 700);
+  }catch(e){ if(gen === POLL_GEN) POLL = setTimeout(pollJob, 2000); }
+}
+function renderJob(j){
+  $('btnRun').disabled = j.running; $('btnBev').disabled = j.running; $('btnOrbOnly').disabled = j.running; $('btnCancel').disabled = !j.running;
+  $('phase').textContent = j.running ? `${j.phase} – ${j.done}/${j.total}` : (j.finished ? t('finishedAt', j.finished.slice(11)) : '');
+  $('bar').style.width = j.running ? (j.total ? (100*j.done/j.total) : 3)+'%' : (j.finished ? '100%' : '0');
+  renderResults(j); renderOrbResults(j);
+}
+
+const SYSN = {G:'GPS',R:'GLONASS',E:'Galileo',C:'BeiDou',J:'QZSS',I:'NavIC',S:'SBAS'};
+const sysTxt = arr => (arr||[]).map(s=>SYSN[s]||s).join(', ');
+
+async function checkOrbits(){
+  if(!STATE.scan.length){ $('orbInfo').textContent=t('loadFirst'); return; }
+  if(noneSelected()){ $('orbInfo').textContent=t('noGroupSel'); return; }
+  $('btnOrb').disabled = true; $('orbInfo').textContent = t('askingEsa');
+  try{
+    ORBCHECK = await api('/api/orbits?groups='+encodeURIComponent(selectedGroups().join('|')));
+    renderOrbCheck();
+  }catch(e){ $('orbInfo').innerHTML = `<span class="badge b-err">${esc(e.message)}</span>`; }
+  $('btnOrb').disabled = false;
+}
+function renderOrbCheck(){
+  if(!ORBCHECK) return;
+  const days = ORBCHECK.days;
+  const nF = days.filter(d=>d.final).length;
+  $('orbInfo').innerHTML = esc(t('daysN', days.length)) + (nF===days.length ? `<span class="badge b-ok">${esc(t('finalAll'))}</span>` : `<span class="badge b-warn">${esc(t('finalSome', nF, days.length))}</span>`);
+  let h = `<div class="tablewrap"><table><tr><th>${t('thDate2')}</th><th>${t('thWeek')}</th><th>DOY</th><th>${t('thFinal')}</th><th>${t('thRapid')}</th><th>${t('thRoverSys')}</th><th>${t('thStatus')}</th></tr>`;
+  for(const d of days){
+    const yes = '<span class="badge b-ok">✓</span>', no = '<span class="badge b-err">–</span>';
+    let st;
+    if(d.error) st = `<span class="badge b-err">${esc(d.error)}</span>`;
+    else if(d.final) st = `<span class="badge b-ok">${esc(t('finalAvail'))}</span>`;
+    else if(d.rapid) st = `<span class="badge b-warn">${esc(t('rapidOnly'))}</span> <span class="small muted">${esc(t('finalExpected', d.expected))}</span>`;
+    else st = `<span class="badge b-err">${esc(t('notYet'))}</span> <span class="small muted">${esc(t('expected', d.expected))}</span>`;
+    h += `<tr><td class="mono">${esc(d.date)}</td><td class="mono">${d.week} / ${d.dow}</td><td class="mono">${String(d.doy).padStart(3,'0')}</td><td>${d.final?yes:no}</td><td>${d.rapid?yes:no}</td><td>${esc(sysTxt(d.rover_systems))}</td><td>${st}</td></tr>`;
+  }
+  $('orbOut').innerHTML = h + '</table></div>';
+}
+
+function reportRow(j){
+  return `<div class="row" style="margin-top:10px"><span class="muted small">${esc(t('report'))}<span class="mono">${esc(j.report)}</span></span>${openBtn(j.report, t('openOut'))}</div>`;
+}
+
+function renderOrbResults(j){
+  if(!j.orbits || !j.orbits.length){ return; }
+  let h = `<h3 style="font-size:13px;margin:6px 0 8px">${esc(t('orbCovTitle'))}</h3><div class="tablewrap"><table><tr><th>${t('thDate2')}</th><th>${t('thProduct')}</th><th>${t('thSp3')}</th><th>${t('thClk')}</th><th>${t('thCovered')}</th><th>${t('thStatus')}</th></tr>`;
+  for(const r of j.orbits){
+    const cov = r.coverage || {};
+    const rs = cov.rover_systems || [];
+    const sysCell = obj => Object.entries(obj||{}).map(([k,v])=>`<span class="badge ${rs.includes(k) ? 'b-ok' : ''}" style="margin:1px;${rs.includes(k)?'':'background:#eee;color:#555'}">${esc(SYSN[k]||k)} ${v}</span>`).join(' ');
+    const covTxt = !r.coverage ? '' : (cov.all_ok ? `<span class="badge b-ok">✓ ${esc(sysTxt(rs))}</span>` :
+      (cov.missing_systems.length ? `<span class="badge b-err">${esc(t('no'))}</span>` : `<span class="badge b-warn">${esc(t('allSysSomeSats'))}</span>`)
+      + (cov.missing_systems.length?`<div class="small">${esc(t('missingSys'))}${esc(sysTxt(cov.missing_systems))}</div>`:'')
+      + (cov.missing_orbit_sats.length?`<div class="small">${esc(t('noOrbit'))}${esc(cov.missing_orbit_sats.join(' '))}</div>`:'')
+      + (cov.missing_clock_sats.length?`<div class="small">${esc(t('noClock'))}${esc(cov.missing_clock_sats.join(' '))}</div>`:''));
+    const fn = r.sp3 ? r.sp3.split(/[\\/]/).pop() : '';
+    h += `<tr><td class="mono">${esc(r.date)}</td><td>${esc(r.product)} ${r.sp3?openBtn(r.sp3, t('openFolder'), 'link small'):''}<div class="small muted mono">${esc(fn)}</div></td><td>${sysCell(r.sp3_systems)}</td><td>${sysCell(r.clk_systems)}</td><td>${covTxt}</td><td><span class="badge ${badgeCls(r.status)}">${esc(r.status)}</span>${r.notes&&r.notes.length?`<div class="small muted">${r.notes.map(esc).join('<br>')}</div>`:''}</td></tr>`;
+  }
+  h += `</table></div><div class="small muted" style="margin-top:4px">${esc(t('orbLegend'))}</div>`;
+  if(j.report && !(j.results && j.results.length)) h += reportRow(j);
+  $('orbResults').innerHTML = h;
+}
+
+function renderResults(j){
+  if(!j.results || !j.results.length){ return; }
+  let h = `<div class="tablewrap"><table><tr><th>${t('thGroup')}</th><th>${t('thResult')}</th><th>${t('thEpochs')}</th><th>${t('thPeriod')}</th><th>${t('thStatus')}</th></tr>`;
+  for(const r of j.results){
+    const fn = r.output ? r.output.split(/[\\/]/).pop() : '';
+    h += `<tr><td>${esc(r.group)}</td><td class="mono small">${esc(fn)} ${r.output?openBtn(r.output, t('openFolder')):''}</td><td>${r.epochs||''}</td><td class="mono small">${esc(hms(r.first))} – ${esc(hms(r.last))}</td><td><span class="badge ${badgeCls(r.status)}">${esc(r.status)}</span>${r.notes&&r.notes.length?`<div class="small muted">${r.notes.map(esc).join('<br>')}</div>`:''}</td></tr>`;
+  }
+  h += '</table></div>';
+  if(j.report) h += reportRow(j);
+  $('results').innerHTML = h;
+}
+async function openPath(p){ try{ await api('/api/open',{path:p}); }catch(e){} }
+async function quitApp(){ if(confirm(t('quitConfirm'))){ try{ await api('/api/quit',{}); }catch(e){} document.body.innerHTML=`<main><section>${esc(t('quitDone'))}</section></main>`; } }
+
+$('buffer').addEventListener('input', ()=>renderTimeline(groups()));
+init();
+</script>
+</body>
+</html>
